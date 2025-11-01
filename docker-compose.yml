@@ -1,0 +1,106 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongo:
+    image: mongo:7.0
+    container_name: our-voice-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: our_voice_rights
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+    ports:
+      - "127.0.0.1:27017:27017"  # Only expose to localhost
+    networks:
+      - app-network
+    command: mongod --wiredTigerCacheSizeGB 1
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Next.js Web Application
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: our-voice-web
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://mongo:27017/our_voice_rights
+    env_file:
+      - .env
+    volumes:
+      - .env:/app/.env:ro  # Read-only mount
+      - ./public/snapshots:/app/public/snapshots:rw  # Snapshot directory
+      - app_logs:/app/logs
+    ports:
+      - "127.0.0.1:3000:3000"  # Only expose to localhost (Nginx handles public)
+    networks:
+      - app-network
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ETL Cron Job (runs nightly)
+  cron:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: our-voice-cron
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://mongo:27017/our_voice_rights
+    env_file:
+      - .env
+    volumes:
+      - .env:/app/.env:ro  # Read-only mount
+      - ./public/snapshots:/app/public/snapshots:rw  # Snapshot directory
+      - app_logs:/app/logs
+    networks:
+      - app-network
+    depends_on:
+      mongo:
+        condition: service_healthy
+    # Run cron using tsx (TypeScript executor)
+    command: npx tsx jobs/cron.ts
+
+  # MongoDB Express (Optional - for database management)
+  mongo-express:
+    image: mongo-express:latest
+    container_name: our-voice-mongo-express
+    restart: unless-stopped
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: ${MONGO_EXPRESS_PASSWORD:-change_me_in_env}
+    ports:
+      - "127.0.0.1:8081:8081"  # Only expose to localhost
+    networks:
+      - app-network
+    depends_on:
+      - mongo
+    profiles:
+      - tools  # Only start with: docker compose --profile tools up mongo-express
+
+volumes:
+  mongo_data:
+    driver: local
+  mongo_config:
+    driver: local
+  app_logs:
+    driver: local
+
+networks:
+  app-network:
+    driver: bridge

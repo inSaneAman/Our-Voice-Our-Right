@@ -1,0 +1,50 @@
+# Dependencies
+node_modules
+npm-debug.log
+yarn-error.log
+
+# Next.js
+.next
+out
+.vercel
+
+# Environment
+.env
+.env.local
+.env*.local
+
+# Development
+*.log
+.DS_Store
+*.pem
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# Git
+.git
+.gitignore
+
+# Testing
+coverage
+.nyc_output
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose.yml
+
+# Documentation
+*.md
+!DEPLOY.md
+
+# CI/CD
+.github
+.gitlab-ci.yml
+
+# Build artifacts (will be created in container)
+public/snapshots
+logs

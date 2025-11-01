@@ -1,0 +1,4 @@
+# Icon files will be generated here
+# Use: npx pwa-asset-generator public/icon-source.png public/icons
+# Or create icon-192x192.png and icon-512x512.png manually
+
